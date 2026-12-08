@@ -1,75 +1,66 @@
-# React + TypeScript + Vite
+# react-sprintdesk
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+SprintDesk task management app — Day 1 foundation. Built with React, TypeScript, Vite, and Vitest.
 
-Currently, two official plugins are available:
+## Prerequisites
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node 24.23.0 (see `.nvmrc`)
+- npm 10+
 
-## React Compiler
+## Setup
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+nvm use
+npm ci
 
-## Expanding the ESLint configuration
+## Scripts
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start the Vite dev server at http://localhost:5173 |
+| `npm run build` | Type-check and build for production |
+| `npm run preview` | Preview the production build |
+| `npm run lint` | Run ESLint |
+| `npm run typecheck` | Run the TypeScript compiler in build mode |
+| `npm test` | Run the Vitest suite once |
+| `npm run test:watch` | Run Vitest in watch mode |
+| `npm run test:coverage` | Run tests with a V8 coverage report |
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Project layout
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+src/
+├── features/
+│   ├── tasks/
+│   │   ├── model.ts
+│   │   └── components/
+│   │       └── BrokenTaskList.tsx
+│   └── rendering/
+│       └── RenderingExperiments.tsx
+├── lib/
+│   ├── exercises.ts
+│   └── javascript-practice.ts
+└── test/
+    └── setup.ts
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+docs/
+├── baseline.md
+├── rendering.md
+└── defects-day01.md
 
-```
+## Testing
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+npm test
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Covers the JS utilities, the task model, and every defect fixed in `BrokenTaskList`.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Clone
 
-```
+git clone https://github.com/aswinsailesh2702/react-sprintdesk.git
+cd react-sprintdesk
+nvm use
+npm ci
+
+## Running
+
+npm run dev
+
+The app renders `BrokenTaskList` with seed tasks. It demonstrates the refactored component — add, complete, delete, sort, and filter tasks.
