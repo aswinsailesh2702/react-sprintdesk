@@ -27,6 +27,7 @@ npm ci
 
 ## Project layout
 
+```
 src/
 ├── features/
 │   ├── tasks/
@@ -45,6 +46,7 @@ docs/
 ├── baseline.md
 ├── rendering.md
 └── defects-day01.md
+```
 
 ## Testing
 
