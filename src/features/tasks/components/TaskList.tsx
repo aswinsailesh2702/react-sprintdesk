@@ -1,45 +1,77 @@
 import { useState } from "react";
-import { useTasks } from "../TasksContext";
-import { useTaskFilters } from "../../../hooks/useTaskFilters";
+import { useTasksQuery } from "../useTasksQuery";
+import {
+  useCreateTask,
+  useToggleTaskStatus,
+  useDeleteTask,
+} from "../useTaskMutations";
 import { TaskForm } from "../TaskForm";
+import { useUrlParam } from "../../../shared/hooks/useUrlParam";
+import { useDebouncedValue } from "../../../hooks/useDebouncedValue";
 import { STATUS_LABELS, PRIORITY_LABELS } from "../model";
-import type { NewTaskInput, Task, TaskStatus, Priority } from "../model";
+import type { NewTaskInput, TaskStatus, Priority } from "../model";
+
+const PRIORITY_RANK: Record<Priority, number> = {
+  high: 0,
+  medium: 1,
+  low: 2,
+};
 
 export function TaskList() {
-  const { tasks, dispatch } = useTasks();
-  const {
+  const [searchInput, setSearchInput] = useUrlParam("search", "");
+  const [status, setStatus] = useUrlParam("status", "all");
+  const [priority, setPriority] = useUrlParam("priority", "all");
+  const [sortBy, setSortBy] = useState<"createdAt" | "priority">("createdAt");
+
+  const search = useDebouncedValue(searchInput, 250);
+
+  const query = useTasksQuery({
+    status: status as TaskStatus | "all",
+    priority: priority as Priority | "all",
     search,
-    setSearch,
-    status,
-    setStatus,
-    priority,
-    setPriority,
-    sortBy,
-    setSortBy,
-    filtered,
-    counts,
-  } = useTaskFilters(tasks);
+  });
+
+  const createTask = useCreateTask();
+  const toggleStatus = useToggleTaskStatus();
+  const deleteTask = useDeleteTask();
 
   const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState<Task | null>(null);
 
   function handleCreate(input: NewTaskInput) {
-    dispatch({ type: "add", payload: { id: crypto.randomUUID(), input } });
-    setShowForm(false);
+    createTask.mutate(input, {
+      onSuccess: () => setShowForm(false),
+    });
   }
 
-  function handleUpdate(input: NewTaskInput) {
-    if (!editing) return;
-    dispatch({ type: "update", payload: { id: editing.id, updates: input } });
-    setEditing(null);
+  const allTasks = query.data ?? [];
+
+  const tasks = [...allTasks].sort((a, b) => {
+    if (sortBy === "priority") {
+      return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+    }
+    return a.createdAt.localeCompare(b.createdAt);
+  });
+
+  const counts = {
+    todo: allTasks.filter((t) => t.status === "todo").length,
+    in_progress: allTasks.filter((t) => t.status === "in_progress").length,
+    done: allTasks.filter((t) => t.status === "done").length,
+    total: allTasks.length,
+  };
+
+  if (query.isLoading) {
+    return <p>Loading tasks…</p>;
   }
 
-  function handleDelete(id: string) {
-    dispatch({ type: "delete", payload: { id } });
-  }
-
-  function handleMove(id: string, next: TaskStatus) {
-    dispatch({ type: "move", payload: { id, status: next } });
+  if (query.isError) {
+    return (
+      <div role="alert" className="empty-state">
+        <p>Failed to load tasks: {query.error.message}</p>
+        <button type="button" onClick={() => query.refetch()}>
+          Retry
+        </button>
+      </div>
+    );
   }
 
   return (
@@ -57,8 +89,8 @@ export function TaskList() {
           <label htmlFor="search">Search</label>
           <input
             id="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search by title"
           />
         </div>
@@ -68,7 +100,7 @@ export function TaskList() {
           <select
             id="status-filter"
             value={status}
-            onChange={(e) => setStatus(e.target.value as TaskStatus | "all")}
+            onChange={(e) => setStatus(e.target.value)}
           >
             <option value="all">All</option>
             <option value="todo">To Do</option>
@@ -82,7 +114,7 @@ export function TaskList() {
           <select
             id="priority-filter"
             value={priority}
-            onChange={(e) => setPriority(e.target.value as Priority | "all")}
+            onChange={(e) => setPriority(e.target.value)}
           >
             <option value="all">All</option>
             <option value="high">High</option>
@@ -96,7 +128,7 @@ export function TaskList() {
           <select
             id="sort-by"
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as "priority" | "createdAt")}
+            onChange={(e) => setSortBy(e.target.value as "createdAt" | "priority")}
           >
             <option value="createdAt">Date created</option>
             <option value="priority">Priority</option>
@@ -120,59 +152,45 @@ export function TaskList() {
         </div>
       )}
 
-      {filtered.length === 0 ? (
+      {tasks.length === 0 ? (
         <div className="empty-state">No tasks match your filters.</div>
       ) : (
         <ul className="task-list">
-          {filtered.map((task) => (
+          {tasks.map((task) => (
             <li key={task.id} className="task-card">
-              {editing?.id === task.id ? (
-                <div className="task-form inline">
-                  <TaskForm
-                    initialValues={{
-                      title: task.title,
-                      description: task.description,
-                      status: task.status,
-                      priority: task.priority,
-                    }}
-                    onSubmit={handleUpdate}
-                    onCancel={() => setEditing(null)}
-                    submitLabel="Save changes"
-                  />
-                </div>
-              ) : (
-                <>
-                  <div className="content">
-                    <h2>{task.title}</h2>
-                    {task.description && <p className="description">{task.description}</p>}
-                  </div>
-                  <div className="meta">
-                    <span className={`badge status-${task.status}`}>
-                      {STATUS_LABELS[task.status]}
-                    </span>
-                    <span className={`badge priority-${task.priority}`}>
-                      {PRIORITY_LABELS[task.priority]}
-                    </span>
-                  </div>
-                  <div className="task-actions">
-                    <button type="button" onClick={() => setEditing(task)}>
-                      Edit
-                    </button>
-                    <button type="button" onClick={() => handleDelete(task.id)}>
-                      Delete
-                    </button>
-                    <select
-                      aria-label={`Move ${task.title}`}
-                      value={task.status}
-                      onChange={(e) => handleMove(task.id, e.target.value as TaskStatus)}
-                    >
-                      <option value="todo">To Do</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="done">Done</option>
-                    </select>
-                  </div>
-                </>
-              )}
+              <div className="content">
+                <h2>{task.title}</h2>
+                {task.description && <p className="description">{task.description}</p>}
+              </div>
+              <div className="meta">
+                <span className={`badge status-${task.status}`}>
+                  {STATUS_LABELS[task.status]}
+                </span>
+                <span className={`badge priority-${task.priority}`}>
+                  {PRIORITY_LABELS[task.priority]}
+                </span>
+              </div>
+              <div className="task-actions">
+                <button
+                  type="button"
+                  disabled={toggleStatus.isPending}
+                  onClick={() =>
+                    toggleStatus.mutate({
+                      id: task.id,
+                      status: task.status === "done" ? "todo" : "done",
+                    })
+                  }
+                >
+                  {task.status === "done" ? "Reopen" : "Complete"}
+                </button>
+                <button
+                  type="button"
+                  disabled={deleteTask.isPending}
+                  onClick={() => deleteTask.mutate(task.id)}
+                >
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>

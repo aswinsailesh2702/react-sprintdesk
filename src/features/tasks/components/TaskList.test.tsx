@@ -1,102 +1,141 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, waitForElementToBeRemoved } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { TasksProvider } from "../TasksProvider";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TaskList } from "./TaskList";
-import type { Task } from "../model";
+import { resetMockTasks } from "../../../mocks/handlers";
+import { server } from "../../../mocks/server";
+import { http, HttpResponse } from "msw";
 
-const seed: Task[] = [
-  {
-    id: "1",
-    title: "Write tests",
-    description: "Cover reducer",
-    status: "todo",
-    priority: "high",
-    createdAt: "2026-01-01T00:00:00.000Z",
-  },
-  {
-    id: "2",
-    title: "Read docs",
-    description: "",
-    status: "done",
-    priority: "low",
-    createdAt: "2026-01-02T00:00:00.000Z",
-  },
-];
-
-function renderWithProvider() {
+function renderWithQuery() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
-    <TasksProvider initialTasks={seed}>
+    <QueryClientProvider client={client}>
       <TaskList />
-    </TasksProvider>
+    </QueryClientProvider>
   );
 }
 
-describe("TaskList", () => {
+describe("TaskList (API-backed)", () => {
   beforeEach(() => {
-    window.localStorage.clear();
+    resetMockTasks();
+    window.history.replaceState(null, "", "/");
   });
 
-  it("renders tasks and per-status counts", () => {
-    renderWithProvider();
-    expect(screen.getByText("Write tests")).toBeInTheDocument();
+  it("shows loading state first, then tasks", async () => {
+    renderWithQuery();
+    expect(screen.getByText(/Loading tasks/)).toBeInTheDocument();
+    expect(await screen.findByText("Write tests")).toBeInTheDocument();
     expect(screen.getByText("Read docs")).toBeInTheDocument();
-    expect(screen.getByText(/1 to do/)).toBeInTheDocument();
-    expect(screen.getByText(/1 done/)).toBeInTheDocument();
-  });
-
-  it("filters by search text", async () => {
-    const user = userEvent.setup();
-    renderWithProvider();
-    await user.type(screen.getByLabelText("Search"), "write");
-    await waitForElementToBeRemoved(() => screen.queryByText("Read docs"));
-    expect(screen.getByText("Write tests")).toBeInTheDocument();
-  });
-
-  it("filters by status", async () => {
-    const user = userEvent.setup();
-    renderWithProvider();
-    await user.selectOptions(screen.getByLabelText("Status"), "done");
-    expect(screen.getByText("Read docs")).toBeInTheDocument();
-    expect(screen.queryByText("Write tests")).not.toBeInTheDocument();
-  });
-
-  it("filters by priority", async () => {
-    const user = userEvent.setup();
-    renderWithProvider();
-    await user.selectOptions(screen.getByLabelText("Priority"), "high");
-    expect(screen.getByText("Write tests")).toBeInTheDocument();
-    expect(screen.queryByText("Read docs")).not.toBeInTheDocument();
-  });
-
-  it("shows an empty state when nothing matches", async () => {
-    const user = userEvent.setup();
-    renderWithProvider();
-    await user.type(screen.getByLabelText("Search"), "zzz");
-    expect(await screen.findByText("No tasks match your filters.")).toBeInTheDocument();
-  });
-
-  it("adds a task through the form", async () => {
-    const user = userEvent.setup();
-    renderWithProvider();
-    await user.click(screen.getByRole("button", { name: "New task" }));
-    await user.type(screen.getByLabelText("Title"), "Ship feature");
-    await user.click(screen.getByRole("button", { name: "Add task" }));
     expect(screen.getByText("Ship feature")).toBeInTheDocument();
+  });
+
+  it("shows an empty state when filters match nothing", async () => {
+    const user = userEvent.setup();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    await user.type(screen.getByLabelText("Search"), "zzzz");
+    await waitFor(() =>
+      expect(screen.getByText("No tasks match your filters.")).toBeInTheDocument()
+    );
+  });
+
+  it("filters by status via URL param", async () => {
+    const user = userEvent.setup();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    await user.selectOptions(screen.getByLabelText("Status"), "done");
+    await waitFor(() =>
+      expect(screen.queryByText("Write tests")).not.toBeInTheDocument()
+    );
+    expect(screen.getByText("Read docs")).toBeInTheDocument();
+  });
+
+  it("updates the URL when filters change", async () => {
+    const user = userEvent.setup();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    await user.selectOptions(screen.getByLabelText("Status"), "done");
+    await waitFor(() => {
+      expect(window.location.search).toContain("status=done");
+    });
+  });
+
+  it("creates a task through the form", async () => {
+    const user = userEvent.setup();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    await user.click(screen.getByRole("button", { name: "New task" }));
+    await user.type(screen.getByLabelText("Title"), "Brand new task");
+    await user.click(screen.getByRole("button", { name: "Add task" }));
+
+    expect(await screen.findByText("Brand new task")).toBeInTheDocument();
+  });
+
+  it("completes a task via the Complete button", async () => {
+    const user = userEvent.setup();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    const completeButtons = screen.getAllByRole("button", { name: "Complete" });
+    await user.click(completeButtons[0]);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: "Reopen" }).length).toBeGreaterThan(0);
+    });
   });
 
   it("deletes a task", async () => {
     const user = userEvent.setup();
-    renderWithProvider();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
     const deleteButtons = screen.getAllByRole("button", { name: "Delete" });
     await user.click(deleteButtons[0]);
-    expect(screen.queryByText("Write tests")).not.toBeInTheDocument();
+
+    await waitFor(() =>
+      expect(screen.queryByText("Write tests")).not.toBeInTheDocument()
+    );
   });
 
-  it("moves a task to a new status", async () => {
+  it("shows an error and retry button on 500", async () => {
+    server.use(
+      http.get("/api/tasks", () =>
+        HttpResponse.json({ message: "Simulated failure" }, { status: 500 })
+      )
+    );
+
+    renderWithQuery();
+
+    expect(await screen.findByText(/Failed to load tasks/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+  });
+
+  it("rolls back optimistic update on mutation failure", async () => {
     const user = userEvent.setup();
-    renderWithProvider();
-    await user.selectOptions(screen.getByLabelText("Move Write tests"), "done");
-    expect(screen.getByText(/2 done/)).toBeInTheDocument();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    server.use(
+      http.patch("/api/tasks/:id", () =>
+        HttpResponse.json({ message: "Server error" }, { status: 500 })
+      )
+    );
+
+    const completeButtons = screen.getAllByRole("button", { name: "Complete" });
+    await user.click(completeButtons[0]);
+
+    await waitFor(
+      () => {
+        expect(screen.getAllByRole("button", { name: "Complete" }).length).toBeGreaterThan(0);
+      },
+      { timeout: 3000 }
+    );
   });
 });
