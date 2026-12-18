@@ -2,7 +2,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { queryClient } from "./shared/query/queryClient";
 import { ErrorBoundary } from "./shared/components/ErrorBoundary";
-import { TasksProvider } from "./features/tasks/TasksProvider";
 import { TaskList } from "./features/tasks/components/TaskList";
 
 function App() {
@@ -19,9 +18,7 @@ function App() {
           </div>
         )}
       >
-        <TasksProvider>
-          <TaskList />
-        </TasksProvider>
+        <TaskList />
       </ErrorBoundary>
       <ReactQueryDevtools initialIsOpen={false} />
     </QueryClientProvider>
