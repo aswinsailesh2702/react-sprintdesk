@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { http } from "../../shared/api/http";
+import { taskListSchema } from "./schemas";
 import type { Task, TaskStatus, Priority } from "./model";
 
 export interface TaskFilters {
@@ -10,15 +11,9 @@ export interface TaskFilters {
 
 function buildQueryString(filters: TaskFilters): string {
   const params = new URLSearchParams();
-  if (filters.status && filters.status !== "all") {
-    params.set("status", filters.status);
-  }
-  if (filters.priority && filters.priority !== "all") {
-    params.set("priority", filters.priority);
-  }
-  if (filters.search?.trim()) {
-    params.set("search", filters.search.trim());
-  }
+  if (filters.status && filters.status !== "all") params.set("status", filters.status);
+  if (filters.priority && filters.priority !== "all") params.set("priority", filters.priority);
+  if (filters.search?.trim()) params.set("search", filters.search.trim());
   const query = params.toString();
   return query ? `?${query}` : "";
 }
@@ -35,6 +30,9 @@ export function tasksQueryKey(filters: TaskFilters) {
 export function useTasksQuery(filters: TaskFilters) {
   return useQuery({
     queryKey: tasksQueryKey(filters),
-    queryFn: ({ signal }) => http.get<Task[]>(`/api/tasks${buildQueryString(filters)}`, signal),
+    queryFn: async ({ signal }) => {
+      const raw = await http.get<unknown>(`/api/tasks${buildQueryString(filters)}`, signal);
+      return taskListSchema.parse(raw) as Task[];
+    },
   });
 }
