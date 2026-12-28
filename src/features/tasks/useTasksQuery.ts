@@ -31,7 +31,10 @@ export function useTasksQuery(filters: TaskFilters) {
   return useQuery({
     queryKey: tasksQueryKey(filters),
     queryFn: async ({ signal }) => {
-      const raw = await http.get<unknown>(`/api/tasks${buildQueryString(filters)}`, signal);
+      const urlSeed = new URLSearchParams(window.location.search).get("seed");
+      const qs = buildQueryString(filters);
+      const seedQs = urlSeed ? `${qs ? "&" : "?"}seed=${urlSeed}` : "";
+      const raw = await http.get<unknown>(`/api/tasks${qs}${seedQs}`, signal);
       return taskListSchema.parse(raw) as Task[];
     },
   });
