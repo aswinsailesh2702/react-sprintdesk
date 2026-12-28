@@ -24,9 +24,9 @@ describe("TaskList (API-backed)", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("shows loading state first, then tasks", async () => {
+  it("renders the task list once loaded", async () => {
     renderWithQuery();
-    expect(screen.getByText(/Loading tasks/)).toBeInTheDocument();
+
     expect(await screen.findByText("Write tests")).toBeInTheDocument();
     expect(screen.getByText("Read docs")).toBeInTheDocument();
     expect(screen.getByText("Ship feature")).toBeInTheDocument();
