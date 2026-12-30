@@ -63,4 +63,58 @@ describe("useTasksQuery", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toContain("Simulated server failure");
   });
+
+  it("reports an error on a malformed payload", async () => {
+    resetMockTasks();
+    server.use(
+      http.get("/api/tasks", () =>
+        HttpResponse.json({ not: "an array" }, { status: 200 })
+      )
+    );
+
+    const { result } = renderHook(() => useTasksQuery({}), { wrapper });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+  });
+
+  it("drops duplicate IDs from the response", async () => {
+    resetMockTasks();
+    server.use(
+      http.get("/api/tasks", () =>
+        HttpResponse.json([
+          {
+            id: "dup-1",
+            title: "First",
+            description: "",
+            status: "todo",
+            priority: "high",
+            createdAt: "2026-01-01T00:00:00.000Z",
+          },
+          {
+            id: "dup-1",
+            title: "Duplicate",
+            description: "",
+            status: "done",
+            priority: "low",
+            createdAt: "2026-01-02T00:00:00.000Z",
+          },
+          {
+            id: "dup-2",
+            title: "Other",
+            description: "",
+            status: "todo",
+            priority: "medium",
+            createdAt: "2026-01-03T00:00:00.000Z",
+          },
+        ])
+      )
+    );
+
+    const { result } = renderHook(() => useTasksQuery({}), { wrapper });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(result.current.data).toHaveLength(2);
+    expect(result.current.data?.[0].title).toBe("First");
+    expect(result.current.data?.[1].title).toBe("Other");
+  });
 });

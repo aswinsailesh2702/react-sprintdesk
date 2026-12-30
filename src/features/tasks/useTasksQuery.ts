@@ -18,6 +18,18 @@ function buildQueryString(filters: TaskFilters): string {
   return query ? `?${query}` : "";
 }
 
+function deduplicateById(tasks: Task[]): Task[] {
+  const seen = new Set<string>();
+  const result: Task[] = [];
+  for (const task of tasks) {
+    if (!seen.has(task.id)) {
+      seen.add(task.id);
+      result.push(task);
+    }
+  }
+  return result;
+}
+
 export function tasksQueryKey(filters: TaskFilters) {
   return [
     "tasks",
@@ -35,7 +47,8 @@ export function useTasksQuery(filters: TaskFilters) {
       const qs = buildQueryString(filters);
       const seedQs = urlSeed ? `${qs ? "&" : "?"}seed=${urlSeed}` : "";
       const raw = await http.get<unknown>(`/api/tasks${qs}${seedQs}`, signal);
-      return taskListSchema.parse(raw) as Task[];
+      const parsed = taskListSchema.parse(raw);
+      return deduplicateById(parsed);
     },
   });
 }
