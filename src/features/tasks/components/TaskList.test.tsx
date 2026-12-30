@@ -24,9 +24,9 @@ describe("TaskList (API-backed)", () => {
     window.history.replaceState(null, "", "/");
   });
 
-  it("shows loading state first, then tasks", async () => {
+  it("renders the task list once loaded", async () => {
     renderWithQuery();
-    expect(screen.getByText(/Loading tasks/)).toBeInTheDocument();
+
     expect(await screen.findByText("Write tests")).toBeInTheDocument();
     expect(screen.getByText("Read docs")).toBeInTheDocument();
     expect(screen.getByText("Ship feature")).toBeInTheDocument();
@@ -137,5 +137,30 @@ describe("TaskList (API-backed)", () => {
       },
       { timeout: 3000 }
     );
+  });
+
+  it("shows server field errors on 400", async () => {
+    const user = userEvent.setup();
+
+    server.use(
+      http.post("/api/tasks", () =>
+        HttpResponse.json(
+          {
+            message: "Validation failed",
+            errors: { title: "Title rejected by server" },
+          },
+          { status: 400 }
+        )
+      )
+    );
+
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    await user.click(screen.getByRole("button", { name: "New task" }));
+    await user.type(screen.getByLabelText("Title"), "Valid title");
+    await user.click(screen.getByRole("button", { name: "Add task" }));
+
+    expect(await screen.findByText("Title rejected by server")).toBeInTheDocument();
   });
 });

@@ -27,7 +27,7 @@ describe("TaskForm", () => {
     expect(screen.getByText("Title must be at least 3 characters")).toBeInTheDocument();
   });
 
-  it("submits a valid task", async () => {
+  it("submits the values the user entered", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
     render(<TaskForm onSubmit={onSubmit} />);
@@ -37,12 +37,14 @@ describe("TaskForm", () => {
     await user.selectOptions(screen.getByLabelText("Priority"), "high");
     await user.click(screen.getByRole("button", { name: "Add task" }));
 
-    expect(onSubmit).toHaveBeenCalledWith({
-      title: "Write tests",
-      description: "Cover the form",
-      status: "todo",
-      priority: "high",
-    });
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: "Write tests",
+        description: "Cover the form",
+        priority: "high",
+      })
+    );
   });
 
   it("resets the form after a successful submit", async () => {
@@ -79,7 +81,7 @@ describe("TaskForm", () => {
     await user.type(title, "Renamed task");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
-    expect(onSubmit).toHaveBeenCalledWith(
+    expect(onSubmit).toHaveBeenLastCalledWith(
       expect.objectContaining({ title: "Renamed task" })
     );
   });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTasksQuery } from "../useTasksQuery";
 import {
   useCreateTask,
@@ -38,26 +38,31 @@ export function TaskList() {
   const [showForm, setShowForm] = useState(false);
 
   function handleCreate(input: NewTaskInput) {
-    createTask.mutate(input, {
-      onSuccess: () => setShowForm(false),
+    return createTask.mutateAsync(input).then(() => {
+      setShowForm(false);
     });
   }
 
-  const allTasks = query.data ?? [];
+  const allTasks = useMemo(() => query.data ?? [], [query.data]);
 
-  const tasks = [...allTasks].sort((a, b) => {
-    if (sortBy === "priority") {
-      return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
-    }
-    return a.createdAt.localeCompare(b.createdAt);
-  });
+  const tasks = useMemo(() => {
+    return [...allTasks].sort((a, b) => {
+      if (sortBy === "priority") {
+        return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+      }
+      return a.createdAt.localeCompare(b.createdAt);
+    });
+  }, [allTasks, sortBy]);
 
-  const counts = {
-    todo: allTasks.filter((t) => t.status === "todo").length,
-    in_progress: allTasks.filter((t) => t.status === "in_progress").length,
-    done: allTasks.filter((t) => t.status === "done").length,
-    total: allTasks.length,
-  };
+  const counts = useMemo(
+    () => ({
+      todo: allTasks.filter((t) => t.status === "todo").length,
+      in_progress: allTasks.filter((t) => t.status === "in_progress").length,
+      done: allTasks.filter((t) => t.status === "done").length,
+      total: allTasks.length,
+    }),
+    [allTasks]
+  );
 
   if (query.isLoading) {
     return <p>Loading tasks…</p>;

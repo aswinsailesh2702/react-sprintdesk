@@ -58,6 +58,21 @@ export const handlers = [
     if (fail) return fail;
 
     const url = new URL(request.url);
+
+    const seedParam = url.searchParams.get("seed");
+    if (seedParam) {
+      const count = Math.min(parseInt(seedParam, 10) || 0, 1000);
+      const generated = Array.from({ length: count }, (_, i) => ({
+        id: `seed-${i}`,
+        title: `Task ${i + 1}`,
+        description: `Generated task number ${i + 1}`,
+        status: (["todo", "in_progress", "done"] as const)[i % 3],
+        priority: (["low", "medium", "high"] as const)[i % 3],
+        createdAt: new Date(2026, 0, 1 + (i % 28)).toISOString(),
+      }));
+      return HttpResponse.json(generated);
+    }
+
     const statusFilter = url.searchParams.get("status");
     const priorityFilter = url.searchParams.get("priority");
     const search = url.searchParams.get("search")?.toLowerCase() ?? "";
@@ -81,6 +96,21 @@ export const handlers = [
     if (fail) return fail;
 
     const body = (await request.json()) as Omit<Task, "id" | "createdAt">;
+
+    const fieldErrors: Record<string, string> = {};
+    if (!body.title || body.title.trim().length < 3) {
+      fieldErrors.title = "Title must be at least 3 characters";
+    }
+    if (body.title && body.title.trim().length > 100) {
+      fieldErrors.title = "Title must be 100 characters or fewer";
+    }
+    if (Object.keys(fieldErrors).length > 0) {
+      return HttpResponse.json(
+        { message: "Validation failed", errors: fieldErrors },
+        { status: 400 }
+      );
+    }
+
     const task: StoredTask = {
       ...body,
       id: `task-${nextId++}`,
