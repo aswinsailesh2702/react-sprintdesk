@@ -2,11 +2,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { newTaskInputSchema, type TaskInput } from "./schemas";
 import { PRIORITY_LABELS, STATUS_LABELS } from "./model";
+import { ApiError } from "../../shared/api/http";
 import type { Priority, TaskStatus } from "./model";
 
 interface TaskFormProps {
   initialValues?: TaskInput;
-  onSubmit: (input: TaskInput) => void;
+  onSubmit: (input: TaskInput) => Promise<void> | void;
   onCancel?: () => void;
   submitLabel?: string;
 }
@@ -29,19 +30,28 @@ export function TaskForm({
     handleSubmit,
     formState: { errors },
     reset,
+    setError,
   } = useForm<TaskInput>({
     resolver: zodResolver(newTaskInputSchema),
     defaultValues: initialValues ?? EMPTY,
     mode: "onBlur",
   });
 
-  function submit(values: TaskInput) {
-    onSubmit({
-      ...values,
-      title: values.title.trim(),
-      description: values.description.trim(),
-    });
-    reset(EMPTY);
+  async function submit(values: TaskInput) {
+    try {
+      await onSubmit({
+        ...values,
+        title: values.title.trim(),
+        description: values.description.trim(),
+      });
+      reset(EMPTY);
+    } catch (err) {
+      if (err instanceof ApiError && err.errors) {
+        for (const [field, message] of Object.entries(err.errors)) {
+          setError(field as keyof TaskInput, { message });
+        }
+      }
+    }
   }
 
   return (

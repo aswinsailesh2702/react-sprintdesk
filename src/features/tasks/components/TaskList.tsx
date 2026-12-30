@@ -38,8 +38,8 @@ export function TaskList() {
   const [showForm, setShowForm] = useState(false);
 
   function handleCreate(input: NewTaskInput) {
-    createTask.mutate(input, {
-      onSuccess: () => setShowForm(false),
+    return createTask.mutateAsync(input).then(() => {
+      setShowForm(false);
     });
   }
 

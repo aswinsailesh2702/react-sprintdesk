@@ -96,6 +96,21 @@ export const handlers = [
     if (fail) return fail;
 
     const body = (await request.json()) as Omit<Task, "id" | "createdAt">;
+
+    const fieldErrors: Record<string, string> = {};
+    if (!body.title || body.title.trim().length < 3) {
+      fieldErrors.title = "Title must be at least 3 characters";
+    }
+    if (body.title && body.title.trim().length > 100) {
+      fieldErrors.title = "Title must be 100 characters or fewer";
+    }
+    if (Object.keys(fieldErrors).length > 0) {
+      return HttpResponse.json(
+        { message: "Validation failed", errors: fieldErrors },
+        { status: 400 }
+      );
+    }
+
     const task: StoredTask = {
       ...body,
       id: `task-${nextId++}`,
