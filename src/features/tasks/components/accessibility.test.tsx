@@ -43,7 +43,7 @@ describe("accessibility", () => {
     const user = userEvent.setup();
     const { container } = render(<TaskForm onSubmit={() => {}} />);
 
-    await user.type(screen.getByLabelText("Title"), "ab");
+    await user.type(screen.getByLabelText("Task title"), "ab");
     await user.tab();
 
     const results = await axe(container);

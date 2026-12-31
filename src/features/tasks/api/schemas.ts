@@ -26,6 +26,7 @@ export const newTaskInputSchema = z.object({
     .max(1000, "Description must be 1000 characters or fewer"),
   status: taskStatusSchema,
   priority: prioritySchema,
+  dueDate: z.string().optional(),
 });
 
 export type TaskInput = z.infer<typeof newTaskInputSchema>;

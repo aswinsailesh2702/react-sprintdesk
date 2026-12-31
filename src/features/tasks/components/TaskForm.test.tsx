@@ -9,7 +9,7 @@ describe("TaskForm", () => {
     const onSubmit = vi.fn();
     render(<TaskForm onSubmit={onSubmit} />);
 
-    await user.type(screen.getByLabelText("Title"), "ab");
+    await user.type(screen.getByLabelText("Task title"), "ab");
     await user.click(screen.getByRole("button", { name: "Add task" }));
 
     expect(screen.getByText("Title must be at least 3 characters")).toBeInTheDocument();
@@ -20,7 +20,7 @@ describe("TaskForm", () => {
     const user = userEvent.setup();
     render(<TaskForm onSubmit={vi.fn()} />);
 
-    const title = screen.getByLabelText("Title");
+    const title = screen.getByLabelText("Task title");
     await user.type(title, "ab");
     await user.tab();
 
@@ -32,7 +32,7 @@ describe("TaskForm", () => {
     const onSubmit = vi.fn();
     render(<TaskForm onSubmit={onSubmit} />);
 
-    await user.type(screen.getByLabelText("Title"), "Write tests");
+    await user.type(screen.getByLabelText("Task title"), "Write tests");
     await user.type(screen.getByLabelText("Description"), "Cover the form");
     await user.selectOptions(screen.getByLabelText("Priority"), "high");
     await user.click(screen.getByRole("button", { name: "Add task" }));
@@ -51,7 +51,7 @@ describe("TaskForm", () => {
     const user = userEvent.setup();
     render(<TaskForm onSubmit={vi.fn()} />);
 
-    const title = screen.getByLabelText("Title") as HTMLInputElement;
+    const title = screen.getByLabelText("Task title") as HTMLInputElement;
     await user.type(title, "Write tests");
     await user.click(screen.getByRole("button", { name: "Add task" }));
 
@@ -74,7 +74,7 @@ describe("TaskForm", () => {
       />
     );
 
-    const title = screen.getByLabelText("Title") as HTMLInputElement;
+    const title = screen.getByLabelText("Task title") as HTMLInputElement;
     expect(title.value).toBe("Existing task");
 
     await user.clear(title);
@@ -93,5 +93,19 @@ describe("TaskForm", () => {
 
     await user.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalled();
+  });
+
+  it("includes an optional due date in the submitted value", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<TaskForm onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText("Task title"), "Write tests");
+    await user.type(screen.getByLabelText("Due date"), "2026-12-31");
+    await user.click(screen.getByRole("button", { name: "Add task" }));
+
+    expect(onSubmit).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dueDate: "2026-12-31" })
+    );
   });
 });

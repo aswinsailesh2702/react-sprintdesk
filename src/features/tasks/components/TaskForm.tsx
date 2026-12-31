@@ -57,7 +57,7 @@ export function TaskForm({
   return (
     <form onSubmit={handleSubmit(submit)} aria-label="Task form">
       <div className="field">
-        <label htmlFor="task-title">Title</label>
+        <label htmlFor="task-title">Task title</label>
         <input
           id="task-title"
           {...register("title")}
@@ -69,6 +69,11 @@ export function TaskForm({
             {errors.title.message}
           </p>
         )}
+      </div>
+
+      <div className="field">
+        <label htmlFor="task-due-date">Due date</label>
+        <input id="task-due-date" type="date" {...register("dueDate")} />
       </div>
 
       <div className="field">
