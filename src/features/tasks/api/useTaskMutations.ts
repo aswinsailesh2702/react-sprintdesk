@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { http } from "../../shared/api/http";
-import type { NewTaskInput, Task, TaskStatus } from "./model";
+import { http } from "../../../shared/lib/http";
+import type { NewTaskInput, Task, TaskStatus } from "../model/model";
 
 export function useCreateTask() {
   const queryClient = useQueryClient();

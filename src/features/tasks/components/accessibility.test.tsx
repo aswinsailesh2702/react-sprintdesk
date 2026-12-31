@@ -3,9 +3,9 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { axe } from "vitest-axe";
-import { TaskList } from "./components/TaskList";
+import { TaskList } from "./TaskList";
 import { TaskForm } from "./TaskForm";
-import { resetMockTasks } from "../../mocks/handlers";
+import { resetMockTasks } from "../api/mocks/handlers";
 
 function renderWithQuery() {
   const client = new QueryClient({

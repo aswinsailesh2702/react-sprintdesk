@@ -1,15 +1,16 @@
 import { useMemo, useState } from "react";
-import { useTasksQuery } from "../useTasksQuery";
+import { useTasksQuery } from "../api/useTasksQuery";
 import {
   useCreateTask,
   useToggleTaskStatus,
   useDeleteTask,
-} from "../useTaskMutations";
-import { TaskForm } from "../TaskForm";
-import { useUrlParam } from "../../../shared/hooks/useUrlParam";
-import { useDebouncedValue } from "../../../hooks/useDebouncedValue";
-import { STATUS_LABELS, PRIORITY_LABELS } from "../model";
-import type { NewTaskInput, TaskStatus, Priority } from "../model";
+  useUpdateTask,
+} from "../api/useTaskMutations";
+import { TaskForm } from "./TaskForm";
+import { useUrlParam } from "../../../shared/lib/useUrlParam";
+import { useDebouncedValue } from "../../../shared/lib/useDebouncedValue";
+import { STATUS_LABELS, PRIORITY_LABELS } from "../model/model";
+import type { NewTaskInput, Task, TaskStatus, Priority } from "../model/model";
 
 const PRIORITY_RANK: Record<Priority, number> = {
   high: 0,
@@ -32,15 +33,61 @@ export function TaskList() {
   });
 
   const createTask = useCreateTask();
+  const updateTask = useUpdateTask();
   const toggleStatus = useToggleTaskStatus();
   const deleteTask = useDeleteTask();
 
   const [showForm, setShowForm] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmCompleteId, setConfirmCompleteId] = useState<string | null>(null);
 
   function handleCreate(input: NewTaskInput) {
     return createTask.mutateAsync(input).then(() => {
       setShowForm(false);
     });
+  }
+
+  function handleUpdate(input: NewTaskInput) {
+    if (!editingTask) return Promise.resolve();
+    return updateTask
+      .mutateAsync({ id: editingTask.id, updates: input })
+      .then(() => {
+        setEditingTask(null);
+      });
+  }
+
+  function handleComplete(task: Task) {
+    if (task.status === "todo") {
+      setConfirmCompleteId(task.id);
+    } else {
+      toggleStatus.mutate({
+        id: task.id,
+        status: task.status === "done" ? "todo" : "done",
+      });
+    }
+  }
+
+  function confirmComplete(task: Task) {
+    toggleStatus.mutate({ id: task.id, status: "done" });
+    setConfirmCompleteId(null);
+  }
+
+  function handleDelete(taskId: string) {
+    setConfirmDeleteId(taskId);
+  }
+
+  function confirmDelete() {
+    if (confirmDeleteId) {
+      deleteTask.mutate(confirmDeleteId);
+      setConfirmDeleteId(null);
+    }
+  }
+
+  function clearFilters() {
+    setSearchInput("");
+    setStatus("all");
+    setPriority("all");
   }
 
   const allTasks = useMemo(() => query.data ?? [], [query.data]);
@@ -50,7 +97,7 @@ export function TaskList() {
       if (sortBy === "priority") {
         return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
       }
-      return a.createdAt.localeCompare(b.createdAt);
+      return b.createdAt.localeCompare(a.createdAt);
     });
   }, [allTasks, sortBy]);
 
@@ -59,6 +106,9 @@ export function TaskList() {
       todo: allTasks.filter((t) => t.status === "todo").length,
       in_progress: allTasks.filter((t) => t.status === "in_progress").length,
       done: allTasks.filter((t) => t.status === "done").length,
+      highNotDone: allTasks.filter(
+        (t) => t.priority === "high" && t.status !== "done"
+      ).length,
       total: allTasks.length,
     }),
     [allTasks]
@@ -79,13 +129,16 @@ export function TaskList() {
     );
   }
 
+  const hasFilters =
+    searchInput !== "" || status !== "all" || priority !== "all";
+
   return (
     <main className="page">
       <header className="page-header">
         <h1>SprintDesk</h1>
         <p>
           {counts.todo} to do · {counts.in_progress} in progress · {counts.done} done ·{" "}
-          {counts.total} total
+          {counts.total} total · {counts.highNotDone} high priority not done
         </p>
       </header>
 
@@ -96,7 +149,7 @@ export function TaskList() {
             id="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search by title"
+            placeholder="Search by title or description"
           />
         </div>
 
@@ -157,8 +210,33 @@ export function TaskList() {
         </div>
       )}
 
+      {editingTask && (
+        <div className="task-form">
+          <TaskForm
+            initialValues={{
+              title: editingTask.title,
+              description: editingTask.description,
+              status: editingTask.status,
+              priority: editingTask.priority,
+            }}
+            onSubmit={handleUpdate}
+            onCancel={() => setEditingTask(null)}
+            submitLabel="Save changes"
+          />
+        </div>
+      )}
+
       {tasks.length === 0 ? (
-        <div className="empty-state">No tasks match your filters.</div>
+        hasFilters ? (
+          <div className="empty-state">
+            <p>No tasks match your filters.</p>
+            <button type="button" onClick={clearFilters}>
+              Clear filters
+            </button>
+          </div>
+        ) : (
+          <div className="empty-state">No tasks yet.</div>
+        )
       ) : (
         <ul className="task-list">
           {tasks.map((task) => (
@@ -176,25 +254,50 @@ export function TaskList() {
                 </span>
               </div>
               <div className="task-actions">
-                <button
-                  type="button"
-                  disabled={toggleStatus.isPending}
-                  onClick={() =>
-                    toggleStatus.mutate({
-                      id: task.id,
-                      status: task.status === "done" ? "todo" : "done",
-                    })
-                  }
-                >
-                  {task.status === "done" ? "Reopen" : "Complete"}
-                </button>
-                <button
-                  type="button"
-                  disabled={deleteTask.isPending}
-                  onClick={() => deleteTask.mutate(task.id)}
-                >
-                  Delete
-                </button>
+                {confirmDeleteId === task.id ? (
+                  <>
+                    <span role="status">Confirm delete?</span>
+                    <button type="button" onClick={confirmDelete}>
+                      Yes
+                    </button>
+                    <button type="button" onClick={() => setConfirmDeleteId(null)}>
+                      No
+                    </button>
+                  </>
+                ) : confirmCompleteId === task.id ? (
+                  <>
+                    <span role="status">Complete without "in progress"?</span>
+                    <button type="button" onClick={() => confirmComplete(task)}>
+                      Yes
+                    </button>
+                    <button type="button" onClick={() => setConfirmCompleteId(null)}>
+                      No
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setEditingTask(task)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      disabled={toggleStatus.isPending}
+                      onClick={() => handleComplete(task)}
+                    >
+                      {task.status === "done" ? "Reopen" : "Complete"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deleteTask.isPending}
+                      onClick={() => handleDelete(task.id)}
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
               </div>
             </li>
           ))}

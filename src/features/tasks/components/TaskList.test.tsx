@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TaskList } from "./TaskList";
-import { resetMockTasks } from "../../../mocks/handlers";
-import { server } from "../../../mocks/server";
+import { resetMockTasks } from "../api/mocks/handlers";
+import { server } from "../api/mocks/server";
 import { http, HttpResponse } from "msw";
 
 function renderWithQuery() {
@@ -78,26 +78,29 @@ describe("TaskList (API-backed)", () => {
     expect(await screen.findByText("Brand new task")).toBeInTheDocument();
   });
 
-  it("completes a task via the Complete button", async () => {
+  it("completes an in-progress task via the Complete button", async () => {
     const user = userEvent.setup();
     renderWithQuery();
     await screen.findByText("Write tests");
 
-    const completeButtons = screen.getAllByRole("button", { name: "Complete" });
-    await user.click(completeButtons[0]);
+    const shipRow = screen.getByText("Ship feature").closest("li")!;
+    const completeButton = within(shipRow).getByRole("button", { name: "Complete" });
+    await user.click(completeButton);
 
     await waitFor(() => {
-      expect(screen.getAllByRole("button", { name: "Reopen" }).length).toBeGreaterThan(0);
+      expect(within(shipRow).getByRole("button", { name: "Reopen" })).toBeInTheDocument();
     });
   });
 
-  it("deletes a task", async () => {
+  it("deletes a task after confirmation", async () => {
     const user = userEvent.setup();
     renderWithQuery();
     await screen.findByText("Write tests");
 
-    const deleteButtons = screen.getAllByRole("button", { name: "Delete" });
-    await user.click(deleteButtons[0]);
+    const writeTestsRow = screen.getByText("Write tests").closest("li")!;
+    await user.click(within(writeTestsRow).getByRole("button", { name: "Delete" }));
+
+    await user.click(screen.getByRole("button", { name: "Yes" }));
 
     await waitFor(() =>
       expect(screen.queryByText("Write tests")).not.toBeInTheDocument()
@@ -162,5 +165,99 @@ describe("TaskList (API-backed)", () => {
     await user.click(screen.getByRole("button", { name: "Add task" }));
 
     expect(await screen.findByText("Title rejected by server")).toBeInTheDocument();
+  });
+
+  it("shows an empty state when no tasks exist", async () => {
+    server.use(http.get("/api/tasks", () => HttpResponse.json([])));
+    renderWithQuery();
+
+    expect(await screen.findByText("No tasks yet.")).toBeInTheDocument();
+    expect(screen.queryByText("No tasks match your filters.")).not.toBeInTheDocument();
+  });
+
+  it("shows Clear filters button when the filtered empty state is shown", async () => {
+    const user = userEvent.setup();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    await user.type(screen.getByLabelText("Search"), "zzzz");
+    await waitFor(() =>
+      expect(screen.getByText("No tasks match your filters.")).toBeInTheDocument()
+    );
+
+    const clearButton = screen.getByRole("button", { name: "Clear filters" });
+    expect(clearButton).toBeInTheDocument();
+
+    await user.click(clearButton);
+    await waitFor(() => expect(screen.getByText("Write tests")).toBeInTheDocument());
+  });
+
+  it("shows the high-priority-not-done count", async () => {
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    expect(screen.getByText(/1 high priority not done/)).toBeInTheDocument();
+  });
+
+  it("shows an Edit button for each task", async () => {
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    const editButtons = screen.getAllByRole("button", { name: "Edit" });
+    expect(editButtons.length).toBe(3);
+  });
+
+  it("opens an edit form and saves changes", async () => {
+    const user = userEvent.setup();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    const editButtons = screen.getAllByRole("button", { name: "Edit" });
+    await user.click(editButtons[0]);
+
+    const titleInput = screen.getByLabelText("Title") as HTMLInputElement;
+    await user.clear(titleInput);
+    await user.type(titleInput, "Edited title");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Edited title")).toBeInTheDocument();
+  });
+
+  it("asks for confirmation before deleting", async () => {
+    const user = userEvent.setup();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    const writeTestsRow = screen.getByText("Write tests").closest("li")!;
+    await user.click(within(writeTestsRow).getByRole("button", { name: "Delete" }));
+
+    expect(screen.getByText("Confirm delete?")).toBeInTheDocument();
+    expect(screen.getByText("Write tests")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Yes" }));
+    await waitFor(() =>
+      expect(screen.queryByText("Write tests")).not.toBeInTheDocument()
+    );
+  });
+
+  it("asks for confirmation before completing a todo task directly", async () => {
+    const user = userEvent.setup();
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    const writeTestsRow = screen.getByText("Write tests").closest("li")!;
+    await user.click(within(writeTestsRow).getByRole("button", { name: "Complete" }));
+
+    expect(screen.getByText(/Complete without "in progress"/)).toBeInTheDocument();
+  });
+
+  it("sorts by newest created date first", async () => {
+    renderWithQuery();
+    await screen.findByText("Write tests");
+
+    const items = screen.getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Ship feature");
+    expect(items[1]).toHaveTextContent("Read docs");
+    expect(items[2]).toHaveTextContent("Write tests");
   });
 });

@@ -1,5 +1,5 @@
 import { http, HttpResponse } from "msw";
-import type { Task, TaskStatus, Priority } from "../features/tasks/model";
+import type { Task, TaskStatus, Priority } from "../../model/model";
 
 interface StoredTask {
   id: string;
@@ -85,7 +85,11 @@ export const handlers = [
       result = result.filter((t) => t.priority === priorityFilter);
     }
     if (search) {
-      result = result.filter((t) => t.title.toLowerCase().includes(search));
+      result = result.filter(
+        (t) =>
+          t.title.toLowerCase().includes(search) ||
+          t.description.toLowerCase().includes(search)
+      );
     }
 
     return HttpResponse.json(result);

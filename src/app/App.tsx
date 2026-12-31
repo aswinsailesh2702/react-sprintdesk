@@ -1,8 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
-import { queryClient } from "./shared/query/queryClient";
-import { ErrorBoundary } from "./shared/components/ErrorBoundary";
-import { TaskList } from "./features/tasks/components/TaskList";
+import { queryClient } from "../shared/lib/queryClient";
+import { ErrorBoundary } from "../shared/ui/ErrorBoundary";
+import { TaskList } from "../features/tasks/components/TaskList";
 
 function App() {
   return (

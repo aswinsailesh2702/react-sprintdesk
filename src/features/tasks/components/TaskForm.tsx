@@ -1,9 +1,9 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { newTaskInputSchema, type TaskInput } from "./schemas";
-import { PRIORITY_LABELS, STATUS_LABELS } from "./model";
-import { ApiError } from "../../shared/api/http";
-import type { Priority, TaskStatus } from "./model";
+import { newTaskInputSchema, type TaskInput } from "../api/schemas";
+import { PRIORITY_LABELS, STATUS_LABELS } from "../model/model";
+import { ApiError } from "../../../shared/lib/http";
+import type { Priority, TaskStatus } from "../model/model";
 
 interface TaskFormProps {
   initialValues?: TaskInput;

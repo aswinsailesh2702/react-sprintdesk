@@ -4,8 +4,8 @@ import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import type { ReactNode } from "react";
 import { useTasksQuery } from "./useTasksQuery";
-import { resetMockTasks } from "../../mocks/handlers";
-import { server } from "../../mocks/server";
+import { resetMockTasks } from "./mocks/handlers";
+import { server } from "./mocks/server";
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({

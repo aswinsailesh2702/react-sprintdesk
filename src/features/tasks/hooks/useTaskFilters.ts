@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
-import type { Task, TaskStatus, Priority } from "../features/tasks/model";
-import { useDebouncedValue } from "./useDebouncedValue";
+import type { Task, TaskStatus, Priority } from "../model/model";
+import { useDebouncedValue } from "../../../shared/lib/useDebouncedValue";
 
 export type SortBy = "priority" | "createdAt";
 

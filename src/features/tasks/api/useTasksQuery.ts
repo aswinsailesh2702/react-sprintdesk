@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
-import { http } from "../../shared/api/http";
+import { http } from "../../../shared/lib/http";
 import { taskListSchema } from "./schemas";
-import type { Task, TaskStatus, Priority } from "./model";
+import type { Task, TaskStatus, Priority } from "../model/model";
 
 export interface TaskFilters {
   status?: TaskStatus | "all";

@@ -21,7 +21,9 @@ export const newTaskInputSchema = z.object({
     .trim()
     .min(3, "Title must be at least 3 characters")
     .max(100, "Title must be 100 characters or fewer"),
-  description: z.string(),
+  description: z
+    .string()
+    .max(1000, "Description must be 1000 characters or fewer"),
   status: taskStatusSchema,
   priority: prioritySchema,
 });
