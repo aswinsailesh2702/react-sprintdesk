@@ -72,7 +72,7 @@ describe("TaskList (API-backed)", () => {
     await screen.findByText("Write tests");
 
     await user.click(screen.getByRole("button", { name: "New task" }));
-    await user.type(screen.getByLabelText("Title"), "Brand new task");
+    await user.type(screen.getByLabelText("Task title"), "Brand new task");
     await user.click(screen.getByRole("button", { name: "Add task" }));
 
     expect(await screen.findByText("Brand new task")).toBeInTheDocument();
@@ -161,7 +161,7 @@ describe("TaskList (API-backed)", () => {
     await screen.findByText("Write tests");
 
     await user.click(screen.getByRole("button", { name: "New task" }));
-    await user.type(screen.getByLabelText("Title"), "Valid title");
+    await user.type(screen.getByLabelText("Task title"), "Valid title");
     await user.click(screen.getByRole("button", { name: "Add task" }));
 
     expect(await screen.findByText("Title rejected by server")).toBeInTheDocument();
@@ -215,7 +215,7 @@ describe("TaskList (API-backed)", () => {
     const editButtons = screen.getAllByRole("button", { name: "Edit" });
     await user.click(editButtons[0]);
 
-    const titleInput = screen.getByLabelText("Title") as HTMLInputElement;
+    const titleInput = screen.getByLabelText("Task title") as HTMLInputElement;
     await user.clear(titleInput);
     await user.type(titleInput, "Edited title");
     await user.click(screen.getByRole("button", { name: "Save changes" }));
